@@ -1,0 +1,1214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>3-Man Syndicate Command Center | KP • Brian • Paul</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg-main: #0a0f1d;
+      --bg-card: #131b2e;
+      --bg-card-hover: #1c2640;
+      --border: #233152;
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-green: #10b981;
+      --accent-red: #ef4444;
+      --accent-blue: #38bdf8;
+      --accent-purple: #c084fc;
+      --accent-amber: #f59e0b;
+      --gold: #fbbf24;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { background-color: var(--bg-main); color: var(--text-main); padding: 16px; line-height: 1.5; }
+    .container { max-width: 1300px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      display: flex; justify-content: space-between; align-items: center;
+      flex-wrap: wrap; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--border); margin-bottom: 22px;
+    }
+    .title-group h1 { font-size: 1.65rem; font-weight: 800; display: flex; align-items: center; gap: 10px; letter-spacing: -0.02em; }
+    .title-group p { color: var(--text-muted); font-size: 0.85rem; margin-top: 4px; display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+
+    .sync-status {
+      display: inline-flex; align-items: center; gap: 6px; font-size: 0.72rem; color: var(--accent-green);
+      background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.3); padding: 3px 10px; border-radius: 9999px; font-weight: 600;
+    }
+    .sync-status.syncing {
+      color: var(--accent-blue); background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.3);
+    }
+    .sync-status.offline {
+      color: var(--accent-amber); background: rgba(245, 158, 11, 0.12); border-color: rgba(245, 158, 11, 0.35);
+    }
+
+    .pulse { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: pulse 1.8s infinite; }
+    .sync-status.offline .pulse { animation: none; }
+    @keyframes pulse { 0% { transform: scale(0.95); opacity: 1; } 50% { transform: scale(1.2); opacity: 0.5; } 100% { transform: scale(0.95); opacity: 1; } }
+
+    .actions { display: flex; gap: 8px; }
+    button.btn {
+      background: var(--bg-card); border: 1px solid var(--border); color: var(--text-main); padding: 8px 14px;
+      border-radius: 8px; font-size: 0.82rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;
+    }
+    button.btn:hover { background: var(--bg-card-hover); border-color: var(--accent-blue); }
+    button.btn-primary { background: #1e40af; border-color: #2563eb; }
+    button.btn-primary:hover { background: #2563eb; }
+
+    /* Master Vault Summary */
+    .vault-banner {
+      background: linear-gradient(135deg, rgba(30, 58, 138, 0.4) 0%, rgba(19, 27, 46, 0.9) 100%);
+      border: 1px solid rgba(56, 189, 248, 0.3); border-radius: 14px; padding: 20px; margin-bottom: 22px;
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px;
+    }
+    .vb-item .vb-label { font-size: 0.72rem; text-transform: uppercase; font-weight: 700; color: var(--text-muted); letter-spacing: 0.05em; }
+    .vb-item .vb-value { font-size: 1.7rem; font-weight: 800; margin-top: 4px; }
+    .vb-item .vb-sub { font-size: 0.75rem; color: var(--text-muted); margin-top: 2px; }
+
+    /* Leaderboard Cards */
+    .leaderboard-title { font-size: 1.1rem; font-weight: 800; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+    .leader-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; margin-bottom: 24px; }
+    .leader-card {
+      background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; position: relative; overflow: hidden;
+    }
+    .leader-card.first { border-color: var(--gold); background: linear-gradient(180deg, rgba(251, 191, 36, 0.08) 0%, var(--bg-card) 60%); }
+    .leader-badge {
+      position: absolute; top: 14px; right: 14px; font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
+      padding: 3px 8px; border-radius: 6px;
+    }
+    .badge-gold { background: rgba(251, 191, 36, 0.2); color: var(--gold); border: 1px solid var(--gold); }
+    .badge-silver { background: rgba(148, 163, 184, 0.2); color: #cbd5e1; border: 1px solid #94a3b8; }
+    .badge-bronze { background: rgba(245, 158, 11, 0.2); color: var(--accent-amber); border: 1px solid var(--accent-amber); }
+
+    .leader-name { font-size: 1.25rem; font-weight: 800; margin-bottom: 4px; }
+    .leader-stats { font-size: 1.5rem; font-weight: 800; color: var(--accent-blue); margin-bottom: 6px; }
+    .leader-form-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; font-size: 0.75rem; color: var(--text-muted); }
+    .streak-pill {
+      padding: 2px 7px; border-radius: 9999px; font-weight: 700; font-size: 0.68rem;
+    }
+    .streak-w { background: rgba(16, 185, 129, 0.16); color: var(--accent-green); border: 1px solid rgba(16, 185, 129, 0.35); }
+    .streak-l { background: rgba(239, 68, 68, 0.16); color: var(--accent-red); border: 1px solid rgba(239, 68, 68, 0.35); }
+    .form-dots { display: inline-flex; align-items: center; gap: 4px; }
+    .dot {
+      width: 16px; height: 16px; border-radius: 4px; font-size: 0.62rem; font-weight: 800;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .dot-w { background: rgba(16, 185, 129, 0.25); color: var(--accent-green); }
+    .dot-l { background: rgba(239, 68, 68, 0.25); color: var(--accent-red); }
+
+    .leader-substats { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.76rem; color: var(--text-muted); padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
+
+    .progress-bar { height: 6px; background: rgba(255, 255, 255, 0.1); border-radius: 9999px; overflow: hidden; margin: 8px 0 10px 0; }
+    .progress-fill { height: 100%; background: var(--accent-green); border-radius: 9999px; transition: width 0.3s ease; }
+
+    /* Chart Grid */
+    .chart-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px; margin-bottom: 24px; }
+    @media (max-width: 900px) { .chart-grid { grid-template-columns: 1fr; } }
+    .chart-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; }
+    .chart-card.full-width { grid-column: 1 / -1; }
+    .chart-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+    .chart-header h3 { font-size: 0.95rem; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+    .chart-sub { font-size: 0.72rem; color: var(--text-muted); }
+    .chart-container { position: relative; flex-grow: 1; min-height: 250px; width: 100%; }
+
+    .toggle-group { display: inline-flex; background: var(--bg-main); border: 1px solid var(--border); border-radius: 8px; padding: 2px; gap: 2px; }
+    .toggle-btn {
+      background: transparent; border: none; color: var(--text-muted); font-size: 0.7rem; font-weight: 700;
+      padding: 4px 9px; border-radius: 6px; cursor: pointer;
+    }
+    .toggle-btn.active { background: #1e40af; color: var(--text-main); }
+
+    /* Table */
+    .table-section { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .table-controls { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 12px; }
+    .search-box {
+      background: var(--bg-main); border: 1px solid var(--border); padding: 7px 12px; border-radius: 8px;
+      color: var(--text-main); font-size: 0.82rem; min-width: 240px;
+    }
+    .table-container { overflow-x: auto; max-height: 440px; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.78rem; text-align: left; }
+    th { background: var(--bg-card-hover); color: var(--text-muted); font-size: 0.7rem; font-weight: 700; text-transform: uppercase; padding: 8px 10px; position: sticky; top: 0; z-index: 5; }
+    td { padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .pill { display: inline-block; padding: 2px 7px; border-radius: 4px; font-weight: 700; font-size: 0.68rem; }
+    .pill-win { background: rgba(16, 185, 129, 0.2); color: var(--accent-green); }
+    .pill-loss { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
+    .pill-pending, .pill-open { background: rgba(56, 189, 248, 0.2); color: var(--accent-blue); }
+    .pill-push, .pill-void { background: rgba(148, 163, 184, 0.2); color: var(--text-muted); }
+    .tag-w { color: var(--accent-green); font-weight: 700; }
+    .tag-l { color: var(--accent-red); font-weight: 700; }
+
+    .positive { color: var(--accent-green) !important; }
+    .negative { color: var(--accent-red) !important; }
+
+    /* Settings Modal */
+    .modal-overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.8); z-index: 99; align-items: center; justify-content: center; }
+    .modal { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; max-width: 550px; width: 90%; padding: 22px; }
+    .modal h2 { font-size: 1.2rem; margin-bottom: 8px; }
+    .modal label { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; font-weight: 700; display: block; margin-top: 10px; margin-bottom: 4px; }
+    .modal input { width: 100%; background: var(--bg-main); border: 1px solid var(--border); border-radius: 8px; color: var(--text-main); padding: 8px; font-size: 0.8rem; margin-bottom: 8px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <!-- Header -->
+    <header>
+      <div class="title-group">
+        <h1>&#127942; 3-Man Syndicate Command Center</h1>
+        <p>
+          <span class="sync-status syncing" id="syncBadge"><span class="pulse"></span> <span id="syncText">Connecting to Google Sheets...</span></span>
+          <span>• KP • Brian • Paul • 3-Way Equal Split</span>
+        </p>
+      </div>
+      <div class="actions">
+        <button class="btn" onclick="openModal()">&#9881;&#65039; Settings</button>
+        <button class="btn btn-primary" onclick="refreshFromSheet()">&#128260; Refresh Sheet</button>
+      </div>
+    </header>
+
+    <!-- Master Vault Summary Banner -->
+    <div class="vault-banner">
+      <div class="vb-item">
+        <div class="vb-label">Liquid Vault Balance</div>
+        <div class="vb-value positive" id="v-total">$172.68</div>
+        <div class="vb-sub" id="v-total-sub">100% House Money Banked</div>
+      </div>
+      <div class="vb-item">
+        <div class="vb-label">Per-Person Cashout Share</div>
+        <div class="vb-value positive" id="v-share">$57.56</div>
+        <div class="vb-sub" id="v-share-sub">Equal 3-Way Equity</div>
+      </div>
+      <div class="vb-item">
+        <div class="vb-label">Syndicate Net Profit</div>
+        <div class="vb-value positive" id="v-profit">+$109.68</div>
+        <div class="vb-sub" id="v-profit-sub">+174.1% ROI (+$36.56 each)</div>
+      </div>
+      <div class="vb-item">
+        <div class="vb-label">Total Cash Invested</div>
+        <div class="vb-value" id="v-invested">$63.00</div>
+        <div class="vb-sub" id="v-invested-sub">$21.00 each lifetime</div>
+      </div>
+      <div class="vb-item">
+        <div class="vb-label">Syndicate Record</div>
+        <div class="vb-value" id="v-record">4-16</div>
+        <div class="vb-sub" id="v-record-sub">20.0% Win Rate</div>
+      </div>
+    </div>
+
+    <!-- Member Leaderboard (Dynamically Ranked + Streaks/L10) -->
+    <div class="leaderboard-title">&#128202; Season-Long Individual Leg Leaderboard</div>
+    <div class="leader-grid" id="leaderGrid"></div>
+
+    <!-- Chart Grid (1 Full-Width Hero Chart + 6 Two-Column Cards) -->
+    <div class="chart-grid">
+      <!-- 1. Vault Balance Progression (Hero Full Width) -->
+      <div class="chart-card full-width">
+        <div class="chart-header">
+          <h3>&#128200; Vault Balance Progression ($)</h3>
+          <span class="chart-sub">Syndicate bankroll curve across all settled slips</span>
+        </div>
+        <div class="chart-container"><canvas id="chartVault"></canvas></div>
+      </div>
+
+      <!-- 2. Recent Form: Last 10 vs Season Avg -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>&#128293; Recent Form: Last 10 vs. Season (%)</h3>
+          <span class="chart-sub">Green = hotter than season • Red/Amber = cooler</span>
+        </div>
+        <div class="chart-container"><canvas id="chartForm"></canvas></div>
+      </div>
+
+      <!-- 3. Bet Type Hit Rate -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>&#127919; Bet Type Hit Rate (%)</h3>
+          <span class="chart-sub">All individual legs classified</span>
+        </div>
+        <div class="chart-container"><canvas id="chartBetTypes"></canvas></div>
+      </div>
+
+      <!-- 4. Slip Outcome Breakdown (3/3 vs 2/3 vs 1/3 vs 0/3) -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>&#127922; Slip Hit Breakdown (Legs Hit)</h3>
+          <span class="chart-sub" id="breakdownSub">How close are losses?</span>
+        </div>
+        <div class="chart-container"><canvas id="chartBreakdown"></canvas></div>
+      </div>
+
+      <!-- 5. Odds Tiers & Stake Sizing Toggle -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>&#128176; Net P/L by <span id="sizingModeTitle">Odds Tier</span></h3>
+          <div class="toggle-group">
+            <button class="toggle-btn active" id="btnModeOdds" onclick="setSizingMode('odds')">Odds Tiers</button>
+            <button class="toggle-btn" id="btnModeStake" onclick="setSizingMode('stake')">Stake Sizes</button>
+          </div>
+        </div>
+        <div class="chart-container"><canvas id="chartSizing"></canvas></div>
+      </div>
+
+      <!-- 6. Heartbreak Meter -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>&#128148; Heartbreak Meter (Lone Busts)</h3>
+          <span class="chart-sub">Sole miss on 2-of-3 slips</span>
+        </div>
+        <div class="chart-container"><canvas id="chartBusts"></canvas></div>
+      </div>
+
+      <!-- 7. Duo Chemistry -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <h3>&#129309; Duo Chemistry (Both-Hit Rate %)</h3>
+          <span class="chart-sub">Who pairs best on slips?</span>
+        </div>
+        <div class="chart-container"><canvas id="chartDuos"></canvas></div>
+      </div>
+    </div>
+
+    <!-- Settled Tickets Explorer -->
+    <div class="table-section">
+      <div class="table-controls">
+        <h3 id="tableTitle">&#128220; Master Ticket History</h3>
+        <input type="text" class="search-box" id="tableFilter" placeholder="Filter by sport, team, ID, or result..." oninput="filterTable()">
+      </div>
+      <div class="table-container">
+        <table id="synTable">
+          <thead>
+            <tr>
+              <th>Ticket ID</th>
+              <th>Date</th>
+              <th>Sport</th>
+              <th>KP's Pick</th>
+              <th>Paul's Pick</th>
+              <th>Brian's Pick</th>
+              <th>Odds</th>
+              <th>Stake</th>
+              <th>Result</th>
+              <th>Net P/L</th>
+              <th>Vault Balance</th>
+              <th>Per Person</th>
+            </tr>
+          </thead>
+          <tbody id="synTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal-overlay" id="modal">
+    <div class="modal">
+      <h2>Google Sheets Connection</h2>
+      <label>Google Sheet URL (or direct Tab link)</label>
+      <input type="text" id="sheetUrlInput" value="https://docs.google.com/spreadsheets/d/1OiY_pfRrJNEX0XzHfDGoDqmPMsuhSPT5n2frzv8F9r0/edit?usp=drivesdk">
+      <label>Syndicate Tab Name (or GID)</label>
+      <input type="text" id="sheetTabInput" value="Syndicate" placeholder="Syndicate">
+      <label>Total Cash Invested ($)</label>
+      <input type="number" step="0.01" id="investedInput" value="63.00" placeholder="63.00">
+      <div class="modal-actions">
+        <button class="btn" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveSettings()">Save & Reload</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- VERIFIED 20-TICKET HISTORICAL BASELINE (Offline Emergency Fallback) ---
+    const BASELINE_TICKETS = [
+      { id: "SYN-020", date: "2026-10-10", sport: "CFB", kp: "LSU 1H -6.5 [L]", p: "UGA @ Bama O48.5 [L]", b: "NDSU -2.5 [L]", odds: "+457", stake: "$21.00", res: "LOSS", net: -21.00, v: 172.68, sh: 57.56 },
+      { id: "SYN-019", date: "2026-10-10", sport: "CFB", kp: "Ole Miss 1H -6.5 [W]", p: "Duke -2.5 [L]", b: "UCLA +10.5 [W]", odds: "+446", stake: "$21.00", res: "LOSS", net: -21.00, v: 193.68, sh: 64.56 },
+      { id: "SYN-018", date: "2026-10-10", sport: "CFB", kp: "Pitt 1H -1.5 [W]", p: "Duke -2.5 [L]", b: "WVU +3.5 [L]", odds: "+471", stake: "$21.00", res: "LOSS", net: -21.00, v: 214.68, sh: 71.56 },
+      { id: "SYN-017", date: "2026-10-09", sport: "CFB", kp: "Florida State +3.5 [L]", p: "Iowa @ Wash U43.5 [L]", b: "WSU @ USU U44.5 [L]", odds: "+466", stake: "$21.00", res: "LOSS", net: -21.00, v: 235.68, sh: 78.56 },
+      { id: "SYN-016", date: "2026-10-04", sport: "NFL", kp: "Seahawks -6.5 [W]", p: "49ers -2.5 [L]", b: "Aaron Jones TD [L]", odds: "+437", stake: "$21.00", res: "LOSS", net: -21.00, v: 256.68, sh: 85.56 },
+      { id: "SYN-015", date: "2026-10-04", sport: "NFL", kp: "49ers 1H -1.5 [L]", p: "DET @ CAR O47.5 [L]", b: "Aaron Jones TD [L]", odds: "+409", stake: "$30.00", res: "LOSS", net: -30.00, v: 277.68, sh: 92.56 },
+      { id: "SYN-014", date: "2026-10-04", sport: "NFL", kp: "ARI @ NYG U44.5 [L]", p: "Bills -4.5 [L]", b: "Henry Anytime TD [W]", odds: "+326", stake: "$30.00", res: "LOSS", net: -30.00, v: 307.68, sh: 102.56 },
+      { id: "SYN-013", date: "2026-10-03", sport: "CFB", kp: "Texas State 1H -6.5 [W]", p: "Fresno State +3.5 [W]", b: "Miami 1H -7.5 [W]", odds: "+519", stake: "$21.00", res: "WIN", net: 109.04, v: 337.68, sh: 112.56 },
+      { id: "SYN-012", date: "2026-10-03", sport: "CFB", kp: "UNLV ML [W]", p: "Florida -2.5 [L]", b: "Kentucky ML [W]", odds: "+531", stake: "$21.00", res: "LOSS", net: -21.00, v: 228.64, sh: 76.21 },
+      { id: "SYN-011", date: "2026-10-03", sport: "CFB", kp: "Alabama 1H -2.5 [W]", p: "Georgia -24.5 [L]", b: "Georgia 1H -14.5 [L]", odds: "+321", stake: "$21.00", res: "LOSS", net: -21.00, v: 249.64, sh: 83.21 },
+      { id: "SYN-010", date: "2026-09-27", sport: "NFL", kp: "Rams ML [L]", p: "49ers ML [W]", b: "Saints -2.5 [L]", odds: "+269", stake: "$21.00", res: "LOSS", net: -21.00, v: 270.64, sh: 90.21 },
+      { id: "SYN-009", date: "2026-09-27", sport: "NFL", kp: "Lions -6.5 [W]", p: "Panthers -1.5 [L]", b: "Chiefs -9.5 [W]", odds: "+540", stake: "$21.00", res: "LOSS", net: -21.00, v: 291.64, sh: 97.21 },
+      { id: "SYN-008", date: "2026-09-26", sport: "CFB", kp: "Georgia Tech -2.5 [L]", p: "USC +4.5 [L]", b: "Tulsa ML [L]", odds: "+977", stake: "$21.00", res: "LOSS", net: -21.00, v: 312.64, sh: 104.21 },
+      { id: "SYN-007", date: "2026-09-26", sport: "CFB", kp: "Toledo -2.5 [W]", p: "Hawaii -2.5 [L]", b: "Georgia -13.5 [W]", odds: "+587", stake: "$30.00", res: "LOSS", net: -30.00, v: 333.64, sh: 111.21 },
+      { id: "SYN-006", date: "2026-09-21", sport: "NFL", kp: "Packers ML [W]", p: "Eagles -6.5 [L]", b: "Panthers +5.5 [W]", odds: "+480", stake: "$25.50", res: "LOSS", net: -25.50, v: 363.64, sh: 121.21 },
+      { id: "SYN-005", date: "2026-09-20", sport: "CFB", kp: "Florida ML [W]", p: "LSU U58.5 [W]", b: "VT -3.5 [W]", odds: "+535", stake: "$25.00", res: "WIN", net: 125.61, v: 396.85, sh: 132.28 },
+      { id: "SYN-004", date: "2026-09-19", sport: "CFB", kp: "ASU -3.5 [W]", p: "Vandy +4.5 [W]", b: "Georgia -18.5 [W]", odds: "+606", stake: "$25.00", res: "WIN", net: 117.45, v: 271.24, sh: 90.41 },
+      { id: "SYN-003", date: "2026-09-14", sport: "NFL", kp: "Bears ML [W]", p: "TJ Watt Sack [W]", b: "Steelers -3.5 [W]", odds: "+632", stake: "$21.00", res: "WIN", net: 132.79, v: 153.79, sh: 51.26 },
+      { id: "SYN-002", date: "2026-09-13", sport: "CFB", kp: "App State -4.5 [W]", p: "Oklahoma -14.5 [L]", b: "UNLV +7.0 [L]", odds: "+450", stake: "$21.00", res: "LOSS", net: -21.00, v: 21.00, sh: 7.00 },
+      { id: "SYN-001", date: "2026-09-12", sport: "CFB", kp: "Clemson -7.0 [L]", p: "Baylor +3.5 [W]", b: "Tenn St +14.5 [L]", odds: "+410", stake: "$21.00", res: "LOSS", net: -21.00, v: 42.00, sh: 14.00 }
+    ];
+
+    let chartInstances = {};
+    let activeTickets = [];
+    let currentModel = null;
+    let sizingMode = "odds";
+    let syncTimeoutId = null;
+
+    const STORAGE_KEY_URL = "syn_sheet_url";
+    const STORAGE_KEY_TAB = "syn_sheet_tab";
+    const STORAGE_KEY_INVESTED = "syn_invested_amount";
+    const DEFAULT_URL = "https://docs.google.com/spreadsheets/d/1OiY_pfRrJNEX0XzHfDGoDqmPMsuhSPT5n2frzv8F9r0/edit?usp=drivesdk";
+    const DEFAULT_TAB = "Syndicate";
+    const DEFAULT_INVESTED = 63.00;
+
+    function getConfiguredInvested() {
+      const saved = parseFloat(localStorage.getItem(STORAGE_KEY_INVESTED));
+      return (!isNaN(saved) && saved >= 0) ? saved : DEFAULT_INVESTED;
+    }
+
+    function setSyncStatus(state, message) {
+      const badge = document.getElementById("syncBadge");
+      const text = document.getElementById("syncText");
+      badge.className = "sync-status";
+      if (state === "syncing") badge.classList.add("syncing");
+      if (state === "offline") badge.classList.add("offline");
+      text.textContent = message;
+    }
+
+    function parseMoney(cell) {
+      if (cell === null || cell === undefined) return null;
+      if (typeof cell === "number") return cell;
+      if (cell.v === null && !cell.f) return null;
+      if (typeof cell.v === "number") return cell.v;
+      const cleaned = String(cell.v ?? cell.f ?? "").replace(/[^0-9.-]+/g, "");
+      const num = parseFloat(cleaned);
+      return isNaN(num) ? null : num;
+    }
+
+    function parseNumericString(str) {
+      const num = parseFloat(String(str || "").replace(/[^0-9.-]+/g, ""));
+      return isNaN(num) ? null : num;
+    }
+
+    function formatCellDate(cell) {
+      if (!cell) return "";
+      if (cell.f) return String(cell.f).trim();
+      const raw = String(cell.v || "").trim();
+      const gvizDate = raw.match(/^Date\((\d+),(\d+),(\d+)\)/);
+      if (gvizDate) {
+        const y = gvizDate[1];
+        const m = String(parseInt(gvizDate[2], 10) + 1).padStart(2, "0");
+        const d = String(parseInt(gvizDate[3], 10)).padStart(2, "0");
+        return `${y}-${m}-${d}`;
+      }
+      return raw;
+    }
+
+    function extractTicketNumber(id) {
+      const match = String(id).match(/(\d+)/);
+      return match ? parseInt(match[1], 10) : 0;
+    }
+
+    function classifyBetType(pickText) {
+      const clean = String(pickText || "").replace(/\[(W|L|P|V)\]/gi, "").trim();
+      if (!clean) return "Other";
+      if (/\b(TD|Anytime|Sack|Yards|Yds|Rec|Receptions|Pass|Rush|Points|Pts|Assists|Reb|Strikeouts|Hits|HR|Shots)\b/i.test(clean)) {
+        return "Player Props";
+      }
+      if (/\b(1H|2H|1Q|2Q|3Q|4Q|1st Half|2nd Half)\b/i.test(clean)) {
+        return "1H / Halves";
+      }
+      if (/\b[OU]\s?\d+(\.\d+)?\b/i.test(clean) || /\b(Over|Under)\b/i.test(clean)) {
+        return "Totals (O/U)";
+      }
+      if (/\bML\b/i.test(clean)) {
+        return "Moneyline";
+      }
+      if (/[+-]\d+(\.\d+)?/.test(clean) || /\bPK\b/i.test(clean)) {
+        return "Spreads";
+      }
+      return "Other";
+    }
+
+    function computeAverageOdds(oddsList) {
+      const decimals = [];
+      for (const raw of oddsList) {
+        const num = parseNumericString(raw);
+        if (num === null || num === 0) continue;
+        if (num > 0) decimals.push(1 + num / 100);
+        else decimals.push(1 + 100 / Math.abs(num));
+      }
+      if (decimals.length === 0) return "N/A";
+      const avgDec = decimals.reduce((a, b) => a + b, 0) / decimals.length;
+      if (avgDec >= 2) return "+" + Math.round((avgDec - 1) * 100);
+      if (avgDec > 1) return "-" + Math.round(100 / (avgDec - 1));
+      return "N/A";
+    }
+
+    function getBaselineRows() {
+      return BASELINE_TICKETS.map((t, idx) => ({
+        rowOrder: idx,
+        numId: extractTicketNumber(t.id),
+        id: t.id,
+        date: t.date,
+        sport: t.sport,
+        kpPick: t.kp,
+        pPick: t.p,
+        bPick: t.b,
+        odds: t.odds,
+        stake: t.stake,
+        netNum: t.net,
+        hasNet: true,
+        res: t.res,
+        vNum: t.v,
+        shNum: t.sh
+      }));
+    }
+
+    function fetchLiveSheetData(url, isManual = false) {
+      const match = url.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+      if (!match) {
+        setSyncStatus("offline", "Offline Baseline (Invalid Sheet URL)");
+        if (isManual) alert("Invalid Google Sheet URL format.");
+        renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+        return;
+      }
+      const sheetId = match[1];
+      const gidMatch = url.match(/[#&?]gid=([0-9]+)/);
+      const tabParam = localStorage.getItem(STORAGE_KEY_TAB) || DEFAULT_TAB;
+
+      const oldScript = document.getElementById("gviz-script-loader-syn");
+      if (oldScript) oldScript.remove();
+      if (syncTimeoutId) clearTimeout(syncTimeoutId);
+
+      setSyncStatus("syncing", "Syncing Google Sheets...");
+
+      syncTimeoutId = setTimeout(() => {
+        setSyncStatus("offline", "Offline Baseline (Sheet Timeout / Check Sharing)");
+        renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+        if (isManual) {
+          alert("Timed out reaching Google Sheets.\nMake sure the sheet is shared as 'Anyone with the link can view'.");
+        }
+      }, 8000);
+
+      window.handleSyndicateGviz = function(response) {
+        clearTimeout(syncTimeoutId);
+        if (response && response.status === "error") {
+          console.warn("GViz returned error:", response);
+          setSyncStatus("offline", `Offline Baseline (Tab '${tabParam}' Error)`);
+          if (isManual) {
+            alert(`Google Sheet Error: Tab '${tabParam}' not found or inaccessible.\n\nVerify the tab name in Settings or Google Sheets.`);
+          }
+          renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+          return;
+        }
+        if (response && response.table) {
+          processGvizTable(response.table, tabParam, isManual);
+        } else {
+          setSyncStatus("offline", "Offline Baseline (Empty Response)");
+          renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+        }
+      };
+
+      const script = document.createElement("script");
+      script.id = "gviz-script-loader-syn";
+
+      let queryParam = "";
+      if (gidMatch && gidMatch[1]) {
+        queryParam = `gid=${gidMatch[1]}`;
+      } else if (/^\d+$/.test(tabParam)) {
+        queryParam = `gid=${tabParam}`;
+      } else {
+        queryParam = `sheet=${encodeURIComponent(tabParam)}`;
+      }
+
+      script.src = `https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?${queryParam}&tqx=responseHandler:handleSyndicateGviz&_=${Date.now()}`;
+      script.onerror = function() {
+        clearTimeout(syncTimeoutId);
+        console.warn("Script load failed. Falling back to baseline.");
+        setSyncStatus("offline", "Offline Baseline (Connection Failed)");
+        renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+        if (isManual) {
+          alert("Could not reach your Google Sheet.\nPlease verify your internet connection and sharing access.");
+        }
+      };
+      document.body.appendChild(script);
+    }
+
+    function processGvizTable(table, tabName, isManual) {
+      const rows = table.rows;
+      if (!rows || rows.length === 0) {
+        setSyncStatus("offline", "Offline Baseline (Sheet Empty)");
+        renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+        return;
+      }
+
+      const parsedRows = [];
+      for (let i = 0; i < rows.length; i++) {
+        const c = rows[i].c;
+        if (!c || !c[0] || !c[0].v) continue;
+
+        const id = String(c[0].v).trim();
+        if (!/^SYN-/i.test(id)) continue;
+
+        const date = formatCellDate(c[1]);
+        const sport = c[2] ? String(c[2].v || "").trim().toUpperCase() : "OTHER";
+        const kpPick = c[4] ? String(c[4].v || "").trim() : "";
+        const pPick = c[5] ? String(c[5].v || "").trim() : "";
+        const bPick = c[6] ? String(c[6].v || "").trim() : "";
+        const odds = c[7] ? String(c[7].f || c[7].v || "").trim() : "";
+        const stake = c[8] ? String(c[8].f || c[8].v || "").trim() : "";
+        const netNum = parseMoney(c[11]);
+        const resRaw = c[12] ? String(c[12].v || "").toUpperCase().trim() : "";
+        const res = resRaw || "PENDING";
+        const vNum = parseMoney(c[13]);
+        const shNum = parseMoney(c[14]);
+
+        parsedRows.push({
+          rowOrder: i,
+          numId: extractTicketNumber(id),
+          id, date, sport, kpPick, pPick, bPick, odds, stake,
+          netNum: netNum ?? 0,
+          hasNet: netNum !== null,
+          res,
+          vNum,
+          shNum
+        });
+      }
+
+      if (parsedRows.length === 0) {
+        console.warn("Query returned rows, but 0 started with 'SYN-'. Preserving baseline.");
+        setSyncStatus("offline", "Offline Baseline (0 SYN- Tickets Found)");
+        renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+        if (isManual) {
+          alert(`Found 0 tickets starting with 'SYN-' in tab '${tabName}'.\n\nPlease check your tab name in Settings.`);
+        }
+        return;
+      }
+
+      const model = computeDashboardModel(parsedRows, getConfiguredInvested());
+      const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      setSyncStatus("live", `Google Sheets Live Feed • ${parsedRows.length} Tickets (${nowStr})`);
+      renderDashboard(model);
+
+      if (isManual) {
+        alert(`Successfully synced ${parsedRows.length} syndicate tickets live from Google Sheets!`);
+      }
+    }
+
+    function computeDashboardModel(rawRows, invested) {
+      // Chronological sort (SYN-001 -> SYN-020 -> ...)
+      const rows = [...rawRows].sort((a, b) => (a.numId - b.numId) || (a.rowOrder - b.rowOrder));
+
+      const members = {
+        KP: { w: 0, l: 0, cfbW: 0, cfbL: 0, nflW: 0, nflL: 0, legs: [] },
+        Brian: { w: 0, l: 0, cfbW: 0, cfbL: 0, nflW: 0, nflL: 0, legs: [] },
+        Paul: { w: 0, l: 0, cfbW: 0, cfbL: 0, nflW: 0, nflL: 0, legs: [] }
+      };
+
+      const betTypes = {};
+      const slipBreakdown = { 3: 0, 2: 0, 1: 0, 0: 0 };
+      const oddsBuckets = {
+        "< +400": { w: 0, l: 0, net: 0 },
+        "+400 to +549": { w: 0, l: 0, net: 0 },
+        "+550+": { w: 0, l: 0, net: 0 }
+      };
+      const stakeBuckets = {
+        "Base (<= $21)": { w: 0, l: 0, net: 0 },
+        "Mid ($22 - $25)": { w: 0, l: 0, net: 0 },
+        "Boosted ($26+)": { w: 0, l: 0, net: 0 }
+      };
+      const duos = {
+        "KP + Brian": { hits: 0, total: 0 },
+        "KP + Paul": { hits: 0, total: 0 },
+        "Brian + Paul": { hits: 0, total: 0 },
+        "All 3 Sweep": { hits: 0, total: 0 }
+      };
+
+      let synWins = 0, synLosses = 0, synPending = 0;
+      let latestVault = null, latestShare = null;
+      let prevVault = invested;
+      const settledOdds = [];
+      const timeline = [];
+      const busts = { Paul: 0, KP: 0, Brian: 0 };
+      const tableData = [];
+
+      for (const r of rows) {
+        const isWin = r.res === "WIN";
+        const isLoss = r.res === "LOSS";
+        const isSettled = isWin || isLoss;
+
+        if (isWin) synWins++;
+        else if (isLoss) synLosses++;
+        else if (r.res === "PENDING" || r.res === "OPEN") synPending++;
+
+        if (isSettled && r.odds) settledOdds.push(r.odds);
+
+        // Smart Net P/L repair if Column L is missing, 0, or contradicts WIN/LOSS
+        let effectiveNet = r.netNum;
+        if (isSettled) {
+          const needsRepair = !r.hasNet || (isWin && effectiveNet <= 0) || (isLoss && effectiveNet > 0);
+          if (needsRepair) {
+            const stakeVal = parseNumericString(r.stake);
+            const oddsVal = parseNumericString(r.odds);
+            const vaultDelta = (r.vNum !== null && prevVault !== null) ? (r.vNum - prevVault) : null;
+            if (vaultDelta !== null && ((isWin && vaultDelta > 0) || (isLoss && vaultDelta < 0))) {
+              effectiveNet = vaultDelta;
+            } else if (isWin && stakeVal !== null && oddsVal !== null) {
+              effectiveNet = oddsVal > 0 ? stakeVal * (oddsVal / 100) : stakeVal * (100 / Math.abs(oddsVal));
+            } else if (isLoss && stakeVal !== null) {
+              effectiveNet = -Math.abs(stakeVal);
+            } else {
+              effectiveNet = 0;
+            }
+          }
+        }
+
+        // Parse each member's leg
+        const kpWin = r.kpPick.includes("[W]"), kpLoss = r.kpPick.includes("[L]");
+        const pWin = r.pPick.includes("[W]"), pLoss = r.pPick.includes("[L]");
+        const bWin = r.bPick.includes("[W]"), bLoss = r.bPick.includes("[L]");
+
+        const legsMap = [
+          { who: "KP", pick: r.kpPick, win: kpWin, loss: kpLoss },
+          { who: "Brian", pick: r.bPick, win: bWin, loss: bLoss },
+          { who: "Paul", pick: r.pPick, win: pWin, loss: pLoss }
+        ];
+
+        for (const item of legsMap) {
+          if (!item.win && !item.loss) continue;
+          const m = members[item.who];
+          if (item.win) {
+            m.w++;
+            if (r.sport === "CFB") m.cfbW++;
+            else if (r.sport === "NFL") m.nflW++;
+            m.legs.push("W");
+          } else {
+            m.l++;
+            if (r.sport === "CFB") m.cfbL++;
+            else if (r.sport === "NFL") m.nflL++;
+            m.legs.push("L");
+          }
+
+          const bt = classifyBetType(item.pick);
+          if (!betTypes[bt]) betTypes[bt] = { w: 0, l: 0 };
+          if (item.win) betTypes[bt].w++;
+          else betTypes[bt].l++;
+        }
+
+        // Ticket-level analytics (settled slips)
+        if (isSettled) {
+          const ticketWins = (kpWin ? 1 : 0) + (pWin ? 1 : 0) + (bWin ? 1 : 0);
+          slipBreakdown[ticketWins]++;
+
+          // Heartbreak check (2-of-3 hit, slip lost)
+          if (ticketWins === 2 && isLoss) {
+            if (kpLoss) busts.KP++;
+            if (pLoss) busts.Paul++;
+            if (bLoss) busts.Brian++;
+          }
+
+          // Duo Chemistry
+          if ((kpWin || kpLoss) && (bWin || bLoss)) {
+            duos["KP + Brian"].total++;
+            if (kpWin && bWin) duos["KP + Brian"].hits++;
+          }
+          if ((kpWin || kpLoss) && (pWin || pLoss)) {
+            duos["KP + Paul"].total++;
+            if (kpWin && pWin) duos["KP + Paul"].hits++;
+          }
+          if ((bWin || bLoss) && (pWin || pLoss)) {
+            duos["Brian + Paul"].total++;
+            if (bWin && pWin) duos["Brian + Paul"].hits++;
+          }
+          if ((kpWin || kpLoss) && (bWin || bLoss) && (pWin || pLoss)) {
+            duos["All 3 Sweep"].total++;
+            if (kpWin && bWin && pWin) duos["All 3 Sweep"].hits++;
+          }
+
+          // Odds Tier
+          const oddsNum = parseNumericString(r.odds);
+          if (oddsNum !== null) {
+            const bucket = oddsNum < 400 ? "< +400" : (oddsNum < 550 ? "+400 to +549" : "+550+");
+            if (isWin) oddsBuckets[bucket].w++;
+            else oddsBuckets[bucket].l++;
+            oddsBuckets[bucket].net += effectiveNet;
+          }
+
+          // Stake Tier
+          const stakeNum = parseNumericString(r.stake);
+          if (stakeNum !== null) {
+            const sBucket = stakeNum <= 21.5 ? "Base (<= $21)" : (stakeNum <= 25.5 ? "Mid ($22 - $25)" : "Boosted ($26+)");
+            if (isWin) stakeBuckets[sBucket].w++;
+            else stakeBuckets[sBucket].l++;
+            stakeBuckets[sBucket].net += effectiveNet;
+          }
+        }
+
+        // Vault timeline
+        if (r.vNum !== null && (isSettled || r.vNum > 0)) {
+          latestVault = r.vNum;
+          latestShare = r.shNum !== null ? r.shNum : r.vNum / 3;
+          prevVault = r.vNum;
+          timeline.push({ id: r.id, v: r.vNum });
+        }
+
+        tableData.push({
+          id: r.id,
+          date: r.date,
+          sport: r.sport,
+          kp: r.kpPick,
+          p: r.pPick,
+          b: r.bPick,
+          odds: r.odds,
+          stake: r.stake,
+          res: r.res,
+          net: isSettled
+            ? (effectiveNet >= 0 ? `+$${effectiveNet.toFixed(2)}` : `-$${Math.abs(effectiveNet).toFixed(2)}`)
+            : "—",
+          v: r.vNum !== null ? `$${r.vNum.toFixed(2)}` : "—",
+          sh: r.shNum !== null ? `$${r.shNum.toFixed(2)}` : (r.vNum !== null ? `$${(r.vNum / 3).toFixed(2)}` : "—")
+        });
+      }
+
+      if (latestVault === null) latestVault = 172.68;
+      if (latestShare === null) latestShare = latestVault / 3;
+
+      return {
+        vault: latestVault,
+        share: latestShare,
+        profit: latestVault - invested,
+        invested,
+        wins: synWins,
+        losses: synLosses,
+        pending: synPending,
+        avgOdds: computeAverageOdds(settledOdds),
+        members,
+        betTypes,
+        slipBreakdown,
+        oddsBuckets,
+        stakeBuckets,
+        duos,
+        vaultTimeline: timeline,
+        busts,
+        tickets: tableData.reverse() // Newest first in table
+      };
+    }
+
+    function computeStreakAndL10(legs) {
+      if (!legs || legs.length === 0) {
+        return { streakText: "0", streakType: "w", l10Text: "0-0", l10Pct: 0, last5: [] };
+      }
+      const lastChar = legs[legs.length - 1];
+      let count = 0;
+      for (let i = legs.length - 1; i >= 0; i--) {
+        if (legs[i] === lastChar) count++;
+        else break;
+      }
+      const l10Slice = legs.slice(-10);
+      const l10W = l10Slice.filter(x => x === "W").length;
+      const l10L = l10Slice.length - l10W;
+      const l10PctNum = (l10W / l10Slice.length) * 100;
+      return {
+        streakText: `${count}${lastChar}`,
+        streakType: lastChar === "W" ? "w" : "l",
+        l10Text: `${l10W}-${l10L} (${l10PctNum.toFixed(0)}%)`,
+        l10Pct: l10PctNum,
+        last5: legs.slice(-5)
+      };
+    }
+
+    function renderDashboard(d) {
+      currentModel = d;
+
+      // Banner
+      const totalEl = document.getElementById("v-total");
+      totalEl.textContent = `$${d.vault.toFixed(2)}`;
+      totalEl.className = `vb-value ${d.vault > 0 ? "positive" : "negative"}`;
+      document.getElementById("v-total-sub").textContent =
+        d.vault >= d.invested ? "100% House Money Banked" : "Below Initial Capital";
+
+      const shareEl = document.getElementById("v-share");
+      shareEl.textContent = `$${d.share.toFixed(2)}`;
+      shareEl.className = `vb-value ${d.share > 0 ? "positive" : "negative"}`;
+
+      const profitEl = document.getElementById("v-profit");
+      profitEl.textContent = d.profit >= 0 ? `+$${d.profit.toFixed(2)}` : `-$${Math.abs(d.profit).toFixed(2)}`;
+      profitEl.className = `vb-value ${d.profit >= 0 ? "positive" : "negative"}`;
+
+      const roiPct = d.invested > 0 ? (d.profit / d.invested) * 100 : 0;
+      const perPersonProfit = d.profit / 3;
+      const ppStr = perPersonProfit >= 0 ? `+$${perPersonProfit.toFixed(2)}` : `-$${Math.abs(perPersonProfit).toFixed(2)}`;
+      const roiStr = roiPct >= 0 ? `+${roiPct.toFixed(1)}%` : `${roiPct.toFixed(1)}%`;
+      document.getElementById("v-profit-sub").textContent = `${roiStr} ROI (${ppStr} each)`;
+
+      document.getElementById("v-invested").textContent = `$${d.invested.toFixed(2)}`;
+      document.getElementById("v-invested-sub").textContent = `$${(d.invested / 3).toFixed(2)} each lifetime`;
+
+      const settledCount = d.wins + d.losses;
+      const winRate = settledCount > 0 ? ((d.wins / settledCount) * 100).toFixed(1) : "0.0";
+      document.getElementById("v-record").textContent = `${d.wins}-${d.losses}`;
+      document.getElementById("v-record-sub").textContent = `${winRate}% Win Rate (${d.avgOdds} avg odds)`;
+
+      const pendingText = d.pending > 0 ? ` • ${d.pending} Pending` : "";
+      document.getElementById("tableTitle").innerHTML =
+        `&#128220; Master Ticket History (${settledCount} Slips Graded${pendingText})`;
+
+      // Dynamic Leaderboard Sorting
+      const ranked = ["KP", "Brian", "Paul"].map(name => {
+        const m = d.members[name];
+        const total = m.w + m.l;
+        const pct = total > 0 ? (m.w / total) * 100 : 0;
+        const cfbTot = m.cfbW + m.cfbL;
+        const cfbPct = cfbTot > 0 ? ((m.cfbW / cfbTot) * 100).toFixed(1) : "0.0";
+        const nflTot = m.nflW + m.nflL;
+        const nflPct = nflTot > 0 ? ((m.nflW / nflTot) * 100).toFixed(1) : "0.0";
+        const form = computeStreakAndL10(m.legs);
+        return { name, data: m, total, pct, cfbPct, nflPct, form };
+      }).sort((a, b) => b.pct - a.pct || b.data.w - a.data.w);
+
+      const rankMeta = [
+        { cardClass: "first", badgeClass: "badge-gold", badgeText: "&#128081; Syndicate Leader", barColor: "#10b981" },
+        { cardClass: "", badgeClass: "badge-silver", badgeText: "&#129352; 2nd Place", barColor: "#38bdf8" },
+        { cardClass: "", badgeClass: "badge-bronze", badgeText: "&#129353; 3rd Place", barColor: "#f59e0b" }
+      ];
+
+      document.getElementById("leaderGrid").innerHTML = ranked.map((m, idx) => {
+        const meta = rankMeta[idx];
+        const dotsHtml = m.form.last5.map(ch =>
+          `<span class="dot ${ch === "W" ? "dot-w" : "dot-l"}">${ch}</span>`
+        ).join("");
+        return `
+          <div class="leader-card ${meta.cardClass}">
+            <span class="leader-badge ${meta.badgeClass}">${meta.badgeText}</span>
+            <div class="leader-name">${m.name}</div>
+            <div class="leader-stats">${m.data.w}-${m.data.l} (${m.pct.toFixed(1)}%)</div>
+            <div class="leader-form-row">
+              <span>L10: <strong>${m.form.l10Text}</strong></span>
+              <span class="streak-pill ${m.form.streakType === "w" ? "streak-w" : "streak-l"}">Streak: ${m.form.streakText}</span>
+              <span class="form-dots" title="Last 5 Legs">${dotsHtml}</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" style="width: ${m.pct.toFixed(1)}%; background:${meta.barColor};"></div></div>
+            <div class="leader-substats">
+              <span>CFB: <strong>${m.data.cfbW}-${m.data.cfbL} (${m.cfbPct}%)</strong></span>
+              <span>NFL: <strong>${m.data.nflW}-${m.data.nflL} (${m.nflPct}%)</strong></span>
+              <span>Equity: <strong class="positive">$${d.share.toFixed(2)}</strong></span>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      const twoOfThreePct = settledCount > 0 ? ((d.slipBreakdown[2] / settledCount) * 100).toFixed(0) : "0";
+      document.getElementById("breakdownSub").textContent = `${twoOfThreePct}% of slips missed by 1 leg`;
+
+      activeTickets = d.tickets;
+      filterTable();
+      initCharts(d, ranked);
+    }
+
+    function renderTable(tickets) {
+      const tb = document.getElementById("synTableBody");
+      tb.innerHTML = tickets.map(t => {
+        const kpColor = t.kp.includes("[W]") ? "tag-w" : (t.kp.includes("[L]") ? "tag-l" : "");
+        const pColor = t.p.includes("[W]") ? "tag-w" : (t.p.includes("[L]") ? "tag-l" : "");
+        const bColor = t.b.includes("[W]") ? "tag-w" : (t.b.includes("[L]") ? "tag-l" : "");
+        const netClass = t.net.startsWith("-") ? "negative" : (t.net.startsWith("+") ? "positive" : "");
+        return `
+          <tr>
+            <td><strong>${t.id}</strong></td>
+            <td>${t.date}</td>
+            <td><span class="pill" style="background:rgba(255,255,255,0.08);">${t.sport}</span></td>
+            <td class="${kpColor}">${t.kp}</td>
+            <td class="${pColor}">${t.p}</td>
+            <td class="${bColor}">${t.b}</td>
+            <td>${t.odds}</td>
+            <td>${t.stake}</td>
+            <td><span class="pill pill-${t.res.toLowerCase()}">${t.res}</span></td>
+            <td class="${netClass}"><strong>${t.net}</strong></td>
+            <td><strong>${t.v}</strong></td>
+            <td class="positive"><strong>${t.sh}</strong></td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function filterTable() {
+      const q = document.getElementById("tableFilter").value.toLowerCase();
+      const filtered = !q ? activeTickets : activeTickets.filter(t =>
+        t.kp.toLowerCase().includes(q) || t.p.toLowerCase().includes(q) ||
+        t.b.toLowerCase().includes(q) || t.sport.toLowerCase().includes(q) ||
+        t.res.toLowerCase().includes(q) || t.id.toLowerCase().includes(q) ||
+        t.date.toLowerCase().includes(q)
+      );
+      renderTable(filtered);
+    }
+
+    function setSizingMode(mode) {
+      sizingMode = mode;
+      document.getElementById("btnModeOdds").classList.toggle("active", mode === "odds");
+      document.getElementById("btnModeStake").classList.toggle("active", mode === "stake");
+      document.getElementById("sizingModeTitle").textContent = mode === "odds" ? "Odds Tier" : "Stake Size";
+      if (currentModel) renderSizingChart(currentModel);
+    }
+
+    function renderSizingChart(d) {
+      if (chartInstances.sizing) chartInstances.sizing.destroy();
+      const source = sizingMode === "odds" ? d.oddsBuckets : d.stakeBuckets;
+      const keys = Object.keys(source).filter(k => (source[k].w + source[k].l) > 0);
+      const labels = keys.map(k => {
+        const b = source[k];
+        const tot = b.w + b.l;
+        const pct = tot > 0 ? ((b.w / tot) * 100).toFixed(0) : "0";
+        return `${k} (${b.w}-${b.l}, ${pct}%)`;
+      });
+      const vals = keys.map(k => Number(source[k].net.toFixed(2)));
+
+      chartInstances.sizing = new Chart(document.getElementById("chartSizing"), {
+        type: "bar",
+        data: {
+          labels,
+          datasets: [{
+            label: "Net P/L ($)",
+            data: vals,
+            backgroundColor: vals.map(v => v >= 0 ? "#10b981" : "#ef4444"),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#e2e8f0", font: { size: 11 } } },
+            y: { ticks: { callback: v => (v >= 0 ? "$" : "-$") + Math.abs(v) } }
+          }
+        }
+      });
+    }
+
+    function initCharts(d, rankedMembers) {
+      Object.keys(chartInstances).forEach(k => chartInstances[k]?.destroy());
+      Chart.defaults.color = "#94a3b8";
+      Chart.defaults.borderColor = "#233152";
+
+      // 1. Vault Growth Timeline (Full-width hero chart)
+      chartInstances.vault = new Chart(document.getElementById("chartVault"), {
+        type: "line",
+        data: {
+          labels: d.vaultTimeline.map(t => t.id),
+          datasets: [{
+            label: "Liquid Vault ($)",
+            data: d.vaultTimeline.map(t => t.v),
+            borderColor: "#38bdf8",
+            backgroundColor: "rgba(56, 189, 248, 0.10)",
+            borderWidth: 2.5,
+            fill: true,
+            tension: 0.25,
+            pointRadius: d.vaultTimeline.length <= 35 ? 3 : 0,
+            pointHoverRadius: 5
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { maxTicksLimit: 12 } },
+            y: { ticks: { callback: v => "$" + v } }
+          }
+        }
+      });
+
+      // 2. Recent Form: Last 10 vs Season Avg (%)
+      const seasonPcts = rankedMembers.map(m => Number(m.pct.toFixed(1)));
+      const l10Pcts = rankedMembers.map(m => Number(m.form.l10Pct.toFixed(1)));
+      const l10Colors = rankedMembers.map((m, i) => {
+        const diff = l10Pcts[i] - seasonPcts[i];
+        if (diff >= 0) return "#10b981";      // Hotter than season
+        if (diff >= -10) return "#f59e0b";   // Slightly cooler
+        return "#ef4444";                    // Cold slump
+      });
+
+      chartInstances.form = new Chart(document.getElementById("chartForm"), {
+        type: "bar",
+        data: {
+          labels: rankedMembers.map(m => {
+            const diff = l10Pcts[rankedMembers.indexOf(m)] - m.pct;
+            const sign = diff >= 0 ? "+" : "";
+            return `${m.name} (${sign}${diff.toFixed(0)}%)`;
+          }),
+          datasets: [
+            {
+              label: "Season Avg (%)",
+              data: seasonPcts,
+              backgroundColor: "#475569",
+              borderRadius: 6
+            },
+            {
+              label: "Last 10 Legs (%)",
+              data: l10Pcts,
+              backgroundColor: l10Colors,
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: "bottom", labels: { boxWidth: 12 } }
+          },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#f8fafc", font: { weight: "bold", size: 12 } } },
+            y: { min: 0, max: 100, ticks: { callback: v => v + "%" } }
+          }
+        }
+      });
+
+      // 3. Bet Type Hit Rate (Horizontal Bar)
+      const btEntries = Object.keys(d.betTypes)
+        .filter(k => (d.betTypes[k].w + d.betTypes[k].l) > 0)
+        .map(k => {
+          const item = d.betTypes[k];
+          const tot = item.w + item.l;
+          return { name: k, w: item.w, l: item.l, tot, pct: (item.w / tot) * 100 };
+        })
+        .sort((a, b) => b.pct - a.pct);
+
+      chartInstances.betTypes = new Chart(document.getElementById("chartBetTypes"), {
+        type: "bar",
+        data: {
+          labels: btEntries.map(e => `${e.name} (${e.w}-${e.l})`),
+          datasets: [{
+            label: "Hit Rate (%)",
+            data: btEntries.map(e => Number(e.pct.toFixed(1))),
+            backgroundColor: btEntries.map(e => e.pct >= 55 ? "#10b981" : (e.pct >= 45 ? "#38bdf8" : "#ef4444")),
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { min: 0, max: 100, ticks: { callback: v => v + "%" } },
+            y: { grid: { display: false }, ticks: { color: "#e2e8f0", font: { weight: "600", size: 11 } } }
+          }
+        }
+      });
+
+      // 4. Slip Outcome Breakdown (3/3, 2/3, 1/3, 0/3)
+      const sb = d.slipBreakdown;
+      const totSettled = sb[3] + sb[2] + sb[1] + sb[0];
+      const fmtPct = (n) => totSettled > 0 ? ((n / totSettled) * 100).toFixed(0) + "%" : "0%";
+      chartInstances.breakdown = new Chart(document.getElementById("chartBreakdown"), {
+        type: "bar",
+        data: {
+          labels: [
+            `3/3 Cash (${fmtPct(sb[3])})`,
+            `2/3 Short (${fmtPct(sb[2])})`,
+            `1/3 Miss (${fmtPct(sb[1])})`,
+            `0/3 Wipe (${fmtPct(sb[0])})`
+          ],
+          datasets: [{
+            label: "Slips",
+            data: [sb[3], sb[2], sb[1], sb[0]],
+            backgroundColor: ["#10b981", "#f59e0b", "#64748b", "#ef4444"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { grid: { display: false }, ticks: { color: "#e2e8f0", font: { size: 11 } } },
+            y: { beginAtZero: true, ticks: { precision: 0 } }
+          }
+        }
+      });
+
+      // 5. Odds Tiers / Stake Sizing
+      renderSizingChart(d);
+
+      // 6. Heartbreak Meter
+      chartInstances.busts = new Chart(document.getElementById("chartBusts"), {
+        type: "doughnut",
+        data: {
+          labels: [
+            `Paul (${d.busts.Paul} Misses)`,
+            `Brian (${d.busts.Brian} Misses)`,
+            `KP (${d.busts.KP} Misses)`
+          ],
+          datasets: [{
+            data: [d.busts.Paul, d.busts.Brian, d.busts.KP],
+            backgroundColor: ["#ef4444", "#38bdf8", "#10b981"],
+            borderWidth: 0
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } }
+        }
+      });
+
+      // 7. Duo Chemistry
+      const duoEntries = Object.keys(d.duos).map(k => {
+        const item = d.duos[k];
+        const pct = item.total > 0 ? (item.hits / item.total) * 100 : 0;
+        return { name: k, hits: item.hits, total: item.total, pct };
+      });
+      chartInstances.duos = new Chart(document.getElementById("chartDuos"), {
+        type: "bar",
+        data: {
+          labels: duoEntries.map(e => `${e.name} (${e.hits}/${e.total})`),
+          datasets: [{
+            label: "Both-Hit Rate (%)",
+            data: duoEntries.map(e => Number(e.pct.toFixed(1))),
+            backgroundColor: ["#38bdf8", "#c084fc", "#f59e0b", "#10b981"],
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { min: 0, max: 100, ticks: { callback: v => v + "%" } },
+            y: { grid: { display: false }, ticks: { color: "#e2e8f0", font: { weight: "600", size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function openModal() { document.getElementById("modal").style.display = "flex"; }
+    function closeModal() { document.getElementById("modal").style.display = "none"; }
+    function saveSettings() {
+      const u = document.getElementById("sheetUrlInput").value.trim();
+      const t = document.getElementById("sheetTabInput").value.trim();
+      const inv = parseFloat(document.getElementById("investedInput").value);
+      if (u) localStorage.setItem(STORAGE_KEY_URL, u);
+      if (t) localStorage.setItem(STORAGE_KEY_TAB, t);
+      if (!isNaN(inv) && inv >= 0) localStorage.setItem(STORAGE_KEY_INVESTED, inv);
+      closeModal();
+      fetchLiveSheetData(u, true);
+    }
+    function refreshFromSheet() {
+      const u = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_URL;
+      fetchLiveSheetData(u, true);
+    }
+
+    window.onload = () => {
+      renderDashboard(computeDashboardModel(getBaselineRows(), getConfiguredInvested()));
+      const u = localStorage.getItem(STORAGE_KEY_URL) || DEFAULT_URL;
+      const t = localStorage.getItem(STORAGE_KEY_TAB) || DEFAULT_TAB;
+      const inv = getConfiguredInvested();
+      document.getElementById("sheetUrlInput").value = u;
+      document.getElementById("sheetTabInput").value = t;
+      document.getElementById("investedInput").value = inv.toFixed(2);
+      fetchLiveSheetData(u, false);
+    };
+  </script>
+</body>
+</html>
