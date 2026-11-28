@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>3-Man Syndicate Command Center | KP • Brian • Paul</title>
+  <title>3-Man Syndicate Command Center | KP &bull; Brian &bull; Paul</title>
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <style>
     :root {
@@ -97,6 +97,7 @@
     }
     .dot-w { background: rgba(16, 185, 129, 0.25); color: var(--accent-green); }
     .dot-l { background: rgba(239, 68, 68, 0.25); color: var(--accent-red); }
+    .dot-p { background: rgba(245, 158, 11, 0.25); color: var(--accent-amber); }
 
     .leader-substats { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; font-size: 0.76rem; color: var(--text-muted); padding-top: 8px; border-top: 1px solid rgba(255, 255, 255, 0.05); }
 
@@ -137,9 +138,10 @@
     .pill-win { background: rgba(16, 185, 129, 0.2); color: var(--accent-green); }
     .pill-loss { background: rgba(239, 68, 68, 0.2); color: var(--accent-red); }
     .pill-pending, .pill-open { background: rgba(56, 189, 248, 0.2); color: var(--accent-blue); }
-    .pill-push, .pill-void { background: rgba(148, 163, 184, 0.2); color: var(--text-muted); }
+    .pill-push, .pill-void { background: rgba(245, 158, 11, 0.2); color: var(--accent-amber); }
     .tag-w { color: var(--accent-green); font-weight: 700; }
     .tag-l { color: var(--accent-red); font-weight: 700; }
+    .tag-p { color: var(--accent-amber); font-weight: 700; }
 
     .positive { color: var(--accent-green) !important; }
     .negative { color: var(--accent-red) !important; }
@@ -162,7 +164,7 @@
         <h1>&#127942; 3-Man Syndicate Command Center</h1>
         <p>
           <span class="sync-status syncing" id="syncBadge"><span class="pulse"></span> <span id="syncText">Connecting to Google Sheets...</span></span>
-          <span>• KP • Brian • Paul • 3-Way Equal Split</span>
+          <span>&bull; KP &bull; Brian &bull; Paul &bull; 3-Way Equal Split</span>
         </p>
       </div>
       <div class="actions">
@@ -200,7 +202,7 @@
       </div>
     </div>
 
-    <!-- Member Leaderboard (Dynamically Ranked + Streaks/L10) -->
+    <!-- Member Leaderboard (Dynamically Ranked + Streaks/L10/Pushes) -->
     <div class="leaderboard-title">&#128202; Season-Long Individual Leg Leaderboard</div>
     <div class="leader-grid" id="leaderGrid"></div>
 
@@ -219,7 +221,7 @@
       <div class="chart-card">
         <div class="chart-header">
           <h3>&#128293; Recent Form: Last 10 vs. Season (%)</h3>
-          <span class="chart-sub">Green = hotter than season • Red/Amber = cooler</span>
+          <span class="chart-sub">Green = hotter than season &bull; Red/Amber = cooler</span>
         </div>
         <div class="chart-container"><canvas id="chartForm"></canvas></div>
       </div>
@@ -287,8 +289,8 @@
               <th>Date</th>
               <th>Sport</th>
               <th>KP's Pick</th>
-              <th>Paul's Pick</th>
               <th>Brian's Pick</th>
+              <th>Paul's Pick</th>
               <th>Odds</th>
               <th>Stake</th>
               <th>Result</th>
@@ -316,7 +318,7 @@
       <input type="number" step="0.01" id="investedInput" value="63.00" placeholder="63.00">
       <div class="modal-actions">
         <button class="btn" onclick="closeModal()">Cancel</button>
-        <button class="btn btn-primary" onclick="saveSettings()">Save & Reload</button>
+        <button class="btn btn-primary" onclick="saveSettings()">Save &amp; Reload</button>
       </div>
     </div>
   </div>
@@ -352,6 +354,7 @@
     let sizingMode = "odds";
     let syncTimeoutId = null;
 
+    const BULLET = "\u2022";
     const STORAGE_KEY_URL = "syn_sheet_url";
     const STORAGE_KEY_TAB = "syn_sheet_tab";
     const STORAGE_KEY_INVESTED = "syn_invested_amount";
@@ -402,13 +405,34 @@
       return raw;
     }
 
+    function parseDateMs(dateStr) {
+      if (!dateStr) return null;
+      let m = String(dateStr).match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+      if (m) return new Date(parseInt(m[1], 10), parseInt(m[2], 10) - 1, parseInt(m[3], 10)).getTime();
+      m = String(dateStr).match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})/);
+      if (m) {
+        let y = parseInt(m[3], 10);
+        if (y < 100) y += 2000;
+        return new Date(y, parseInt(m[1], 10) - 1, parseInt(m[2], 10)).getTime();
+      }
+      return null;
+    }
+
     function extractTicketNumber(id) {
       const match = String(id).match(/(\d+)/);
       return match ? parseInt(match[1], 10) : 0;
     }
 
+    function formatWLP(w, l, p) {
+      return p > 0 ? `${w}-${l}-${p}` : `${w}-${l}`;
+    }
+
+    function isLegWin(s) { return /\[(W|WIN)\]|\((W|WIN)\)/i.test(s); }
+    function isLegLoss(s) { return /\[(L|LOSS)\]|\((L|LOSS)\)/i.test(s); }
+    function isLegPush(s) { return /\[(P|PUSH|V|VOID)\]|\((P|PUSH|V|VOID)\)/i.test(s); }
+
     function classifyBetType(pickText) {
-      const clean = String(pickText || "").replace(/\[(W|L|P|V)\]/gi, "").trim();
+      const clean = String(pickText || "").replace(/\[(W|L|P|V|WIN|LOSS|PUSH|VOID)\]/gi, "").trim();
       if (!clean) return "Other";
       if (/\b(TD|Anytime|Sack|Yards|Yds|Rec|Receptions|Pass|Rush|Points|Pts|Assists|Reb|Strikeouts|Hits|HR|Shots)\b/i.test(clean)) {
         return "Player Props";
@@ -443,10 +467,49 @@
       return "N/A";
     }
 
+    function detectColumns(table) {
+      const cols = {
+        id: 0, date: 1, sport: 2, kp: 4, paul: 5, brian: 6,
+        odds: 7, stake: 8, net: 11, res: 12, vault: 13, share: 14
+      };
+      let headerLabels = (table.cols || []).map(col => String(col?.label || "").trim().toLowerCase());
+      const hasColLabels = headerLabels.some(l => l.includes("ticket") || l.includes("kp") || l.includes("brian") || l.includes("paul"));
+
+      if (!hasColLabels && table.rows) {
+        for (let i = 0; i < Math.min(4, table.rows.length); i++) {
+          const r = table.rows[i]?.c || [];
+          const rowLabels = r.map(cell => String(cell?.v || cell?.f || "").trim().toLowerCase());
+          if (rowLabels.some(l => l.includes("kp") || l.includes("brian") || l.includes("paul"))) {
+            headerLabels = rowLabels;
+            break;
+          }
+        }
+      }
+
+      headerLabels.forEach((lbl, idx) => {
+        if (!lbl) return;
+        if (lbl.includes("ticket") && lbl.includes("id")) cols.id = idx;
+        else if (lbl === "date") cols.date = idx;
+        else if (lbl === "sport") cols.sport = idx;
+        else if (lbl.includes("kp") || lbl.includes("your")) cols.kp = idx;
+        else if (lbl.includes("paul")) cols.paul = idx;
+        else if (lbl.includes("brian")) cols.brian = idx;
+        else if (lbl === "odds") cols.odds = idx;
+        else if (lbl === "stake") cols.stake = idx;
+        else if (lbl.includes("net") && (lbl.includes("p/l") || lbl.includes("profit"))) cols.net = idx;
+        else if (lbl === "result" || lbl === "res") cols.res = idx;
+        else if (lbl.includes("vault")) cols.vault = idx;
+        else if (lbl.includes("person") || lbl.includes("share") || lbl.includes("equity")) cols.share = idx;
+      });
+
+      return cols;
+    }
+
     function getBaselineRows() {
       return BASELINE_TICKETS.map((t, idx) => ({
         rowOrder: idx,
         numId: extractTicketNumber(t.id),
+        dateMs: parseDateMs(t.date),
         id: t.id,
         date: t.date,
         sport: t.sport,
@@ -541,30 +604,33 @@
         return;
       }
 
+      const colMap = detectColumns(table);
       const parsedRows = [];
+
       for (let i = 0; i < rows.length; i++) {
         const c = rows[i].c;
-        if (!c || !c[0] || !c[0].v) continue;
+        if (!c || !c[colMap.id] || !c[colMap.id].v) continue;
 
-        const id = String(c[0].v).trim();
+        const id = String(c[colMap.id].v).trim();
         if (!/^SYN-/i.test(id)) continue;
 
-        const date = formatCellDate(c[1]);
-        const sport = c[2] ? String(c[2].v || "").trim().toUpperCase() : "OTHER";
-        const kpPick = c[4] ? String(c[4].v || "").trim() : "";
-        const pPick = c[5] ? String(c[5].v || "").trim() : "";
-        const bPick = c[6] ? String(c[6].v || "").trim() : "";
-        const odds = c[7] ? String(c[7].f || c[7].v || "").trim() : "";
-        const stake = c[8] ? String(c[8].f || c[8].v || "").trim() : "";
-        const netNum = parseMoney(c[11]);
-        const resRaw = c[12] ? String(c[12].v || "").toUpperCase().trim() : "";
+        const date = formatCellDate(c[colMap.date]);
+        const sport = c[colMap.sport] ? String(c[colMap.sport].v || "").trim().toUpperCase() : "OTHER";
+        const kpPick = c[colMap.kp] ? String(c[colMap.kp].v || "").trim() : "";
+        const pPick = c[colMap.paul] ? String(c[colMap.paul].v || "").trim() : "";
+        const bPick = c[colMap.brian] ? String(c[colMap.brian].v || "").trim() : "";
+        const odds = c[colMap.odds] ? String(c[colMap.odds].f || c[colMap.odds].v || "").trim() : "";
+        const stake = c[colMap.stake] ? String(c[colMap.stake].f || c[colMap.stake].v || "").trim() : "";
+        const netNum = parseMoney(c[colMap.net]);
+        const resRaw = c[colMap.res] ? String(c[colMap.res].v || "").toUpperCase().trim() : "";
         const res = resRaw || "PENDING";
-        const vNum = parseMoney(c[13]);
-        const shNum = parseMoney(c[14]);
+        const vNum = parseMoney(c[colMap.vault]);
+        const shNum = parseMoney(c[colMap.share]);
 
         parsedRows.push({
           rowOrder: i,
           numId: extractTicketNumber(id),
+          dateMs: parseDateMs(date),
           id, date, sport, kpPick, pPick, bPick, odds, stake,
           netNum: netNum ?? 0,
           hasNet: netNum !== null,
@@ -586,7 +652,7 @@
 
       const model = computeDashboardModel(parsedRows, getConfiguredInvested());
       const nowStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-      setSyncStatus("live", `Google Sheets Live Feed • ${parsedRows.length} Tickets (${nowStr})`);
+      setSyncStatus("live", `Google Sheets Live Feed ${BULLET} ${parsedRows.length} Tickets (${nowStr})`);
       renderDashboard(model);
 
       if (isManual) {
@@ -595,13 +661,18 @@
     }
 
     function computeDashboardModel(rawRows, invested) {
-      // Chronological sort (SYN-001 -> SYN-020 -> ...)
-      const rows = [...rawRows].sort((a, b) => (a.numId - b.numId) || (a.rowOrder - b.rowOrder));
+      // Chronological sort: Date first (if valid), then Ticket # ascending
+      const rows = [...rawRows].sort((a, b) => {
+        if (a.dateMs !== null && b.dateMs !== null && a.dateMs !== b.dateMs) {
+          return a.dateMs - b.dateMs;
+        }
+        return (a.numId - b.numId) || (a.rowOrder - b.rowOrder);
+      });
 
       const members = {
-        KP: { w: 0, l: 0, cfbW: 0, cfbL: 0, nflW: 0, nflL: 0, legs: [] },
-        Brian: { w: 0, l: 0, cfbW: 0, cfbL: 0, nflW: 0, nflL: 0, legs: [] },
-        Paul: { w: 0, l: 0, cfbW: 0, cfbL: 0, nflW: 0, nflL: 0, legs: [] }
+        KP: { w: 0, l: 0, p: 0, cfbW: 0, cfbL: 0, cfbP: 0, nflW: 0, nflL: 0, nflP: 0, legs: [] },
+        Brian: { w: 0, l: 0, p: 0, cfbW: 0, cfbL: 0, cfbP: 0, nflW: 0, nflL: 0, nflP: 0, legs: [] },
+        Paul: { w: 0, l: 0, p: 0, cfbW: 0, cfbL: 0, cfbP: 0, nflW: 0, nflL: 0, nflP: 0, legs: [] }
       };
 
       const betTypes = {};
@@ -623,7 +694,8 @@
         "All 3 Sweep": { hits: 0, total: 0 }
       };
 
-      let synWins = 0, synLosses = 0, synPending = 0;
+      let synWins = 0, synLosses = 0, synPushes = 0, synPending = 0;
+      let totalTableNet = 0;
       let latestVault = null, latestShare = null;
       let prevVault = invested;
       const settledOdds = [];
@@ -634,17 +706,19 @@
       for (const r of rows) {
         const isWin = r.res === "WIN";
         const isLoss = r.res === "LOSS";
-        const isSettled = isWin || isLoss;
+        const isPush = r.res === "PUSH" || r.res === "VOID";
+        const isSettled = isWin || isLoss || isPush;
 
         if (isWin) synWins++;
         else if (isLoss) synLosses++;
+        else if (isPush) synPushes++;
         else if (r.res === "PENDING" || r.res === "OPEN") synPending++;
 
-        if (isSettled && r.odds) settledOdds.push(r.odds);
+        if ((isWin || isLoss) && r.odds) settledOdds.push(r.odds);
 
         // Smart Net P/L repair if Column L is missing, 0, or contradicts WIN/LOSS
         let effectiveNet = r.netNum;
-        if (isSettled) {
+        if (isWin || isLoss) {
           const needsRepair = !r.hasNet || (isWin && effectiveNet <= 0) || (isLoss && effectiveNet > 0);
           if (needsRepair) {
             const stakeVal = parseNumericString(r.stake);
@@ -660,44 +734,58 @@
               effectiveNet = 0;
             }
           }
+          totalTableNet += effectiveNet;
+        } else if (isPush) {
+          effectiveNet = 0;
         }
 
         // Parse each member's leg
-        const kpWin = r.kpPick.includes("[W]"), kpLoss = r.kpPick.includes("[L]");
-        const pWin = r.pPick.includes("[W]"), pLoss = r.pPick.includes("[L]");
-        const bWin = r.bPick.includes("[W]"), bLoss = r.bPick.includes("[L]");
+        const kpWin = isLegWin(r.kpPick), kpLoss = isLegLoss(r.kpPick), kpPush = isLegPush(r.kpPick);
+        const pWin = isLegWin(r.pPick), pLoss = isLegLoss(r.pPick), pPush = isLegPush(r.pPick);
+        const bWin = isLegWin(r.bPick), bLoss = isLegLoss(r.bPick), bPush = isLegPush(r.bPick);
 
         const legsMap = [
-          { who: "KP", pick: r.kpPick, win: kpWin, loss: kpLoss },
-          { who: "Brian", pick: r.bPick, win: bWin, loss: bLoss },
-          { who: "Paul", pick: r.pPick, win: pWin, loss: pLoss }
+          { who: "KP", pick: r.kpPick, win: kpWin, loss: kpLoss, push: kpPush },
+          { who: "Brian", pick: r.bPick, win: bWin, loss: bLoss, push: bPush },
+          { who: "Paul", pick: r.pPick, win: pWin, loss: pLoss, push: pPush }
         ];
 
         for (const item of legsMap) {
-          if (!item.win && !item.loss) continue;
+          if (!item.win && !item.loss && !item.push) continue;
           const m = members[item.who];
           if (item.win) {
             m.w++;
             if (r.sport === "CFB") m.cfbW++;
             else if (r.sport === "NFL") m.nflW++;
             m.legs.push("W");
-          } else {
+          } else if (item.loss) {
             m.l++;
             if (r.sport === "CFB") m.cfbL++;
             else if (r.sport === "NFL") m.nflL++;
             m.legs.push("L");
+          } else if (item.push) {
+            m.p++;
+            if (r.sport === "CFB") m.cfbP++;
+            else if (r.sport === "NFL") m.nflP++;
+            m.legs.push("P");
           }
 
-          const bt = classifyBetType(item.pick);
-          if (!betTypes[bt]) betTypes[bt] = { w: 0, l: 0 };
-          if (item.win) betTypes[bt].w++;
-          else betTypes[bt].l++;
+          if (item.win || item.loss) {
+            const bt = classifyBetType(item.pick);
+            if (!betTypes[bt]) betTypes[bt] = { w: 0, l: 0 };
+            if (item.win) betTypes[bt].w++;
+            else betTypes[bt].l++;
+          }
         }
 
-        // Ticket-level analytics (settled slips)
-        if (isSettled) {
+        // Ticket-level analytics (settled WIN/LOSS slips)
+        if (isWin || isLoss) {
           const ticketWins = (kpWin ? 1 : 0) + (pWin ? 1 : 0) + (bWin ? 1 : 0);
-          slipBreakdown[ticketWins]++;
+          if (isWin) {
+            slipBreakdown[3]++;
+          } else {
+            slipBreakdown[Math.min(2, ticketWins)]++;
+          }
 
           // Heartbreak check (2-of-3 hit, slip lost)
           if (ticketWins === 2 && isLoss) {
@@ -706,7 +794,7 @@
             if (bLoss) busts.Brian++;
           }
 
-          // Duo Chemistry
+          // Duo Chemistry (decided W/L legs)
           if ((kpWin || kpLoss) && (bWin || bLoss)) {
             duos["KP + Brian"].total++;
             if (kpWin && bWin) duos["KP + Brian"].hits++;
@@ -756,16 +844,16 @@
           date: r.date,
           sport: r.sport,
           kp: r.kpPick,
-          p: r.pPick,
           b: r.bPick,
+          p: r.pPick,
           odds: r.odds,
           stake: r.stake,
           res: r.res,
           net: isSettled
             ? (effectiveNet >= 0 ? `+$${effectiveNet.toFixed(2)}` : `-$${Math.abs(effectiveNet).toFixed(2)}`)
-            : "—",
-          v: r.vNum !== null ? `$${r.vNum.toFixed(2)}` : "—",
-          sh: r.shNum !== null ? `$${r.shNum.toFixed(2)}` : (r.vNum !== null ? `$${(r.vNum / 3).toFixed(2)}` : "—")
+            : "\u2014",
+          v: r.vNum !== null ? `$${r.vNum.toFixed(2)}` : "\u2014",
+          sh: r.shNum !== null ? `$${r.shNum.toFixed(2)}` : (r.vNum !== null ? `$${(r.vNum / 3).toFixed(2)}` : "\u2014")
         });
       }
 
@@ -776,9 +864,11 @@
         vault: latestVault,
         share: latestShare,
         profit: latestVault - invested,
+        totalTableNet,
         invested,
         wins: synWins,
         losses: synLosses,
+        pushes: synPushes,
         pending: synPending,
         avgOdds: computeAverageOdds(settledOdds),
         members,
@@ -789,7 +879,7 @@
         duos,
         vaultTimeline: timeline,
         busts,
-        tickets: tableData.reverse() // Newest first in table
+        tickets: tableData.reverse()
       };
     }
 
@@ -797,20 +887,29 @@
       if (!legs || legs.length === 0) {
         return { streakText: "0", streakType: "w", l10Text: "0-0", l10Pct: 0, last5: [] };
       }
-      const lastChar = legs[legs.length - 1];
-      let count = 0;
-      for (let i = legs.length - 1; i >= 0; i--) {
-        if (legs[i] === lastChar) count++;
-        else break;
+      const wlLegs = legs.filter(x => x === "W" || x === "L");
+      let streakText = "0", streakType = "w";
+      if (wlLegs.length > 0) {
+        const lastChar = wlLegs[wlLegs.length - 1];
+        let count = 0;
+        for (let i = wlLegs.length - 1; i >= 0; i--) {
+          if (wlLegs[i] === lastChar) count++;
+          else break;
+        }
+        streakText = `${count}${lastChar}`;
+        streakType = lastChar === "W" ? "w" : "l";
       }
       const l10Slice = legs.slice(-10);
       const l10W = l10Slice.filter(x => x === "W").length;
-      const l10L = l10Slice.length - l10W;
-      const l10PctNum = (l10W / l10Slice.length) * 100;
+      const l10L = l10Slice.filter(x => x === "L").length;
+      const l10P = l10Slice.filter(x => x === "P").length;
+      const l10Decided = l10W + l10L;
+      const l10PctNum = l10Decided > 0 ? (l10W / l10Decided) * 100 : 0;
+      const l10Rec = formatWLP(l10W, l10L, l10P);
       return {
-        streakText: `${count}${lastChar}`,
-        streakType: lastChar === "W" ? "w" : "l",
-        l10Text: `${l10W}-${l10L} (${l10PctNum.toFixed(0)}%)`,
+        streakText,
+        streakType,
+        l10Text: `${l10Rec} (${l10PctNum.toFixed(0)}%)`,
         l10Pct: l10PctNum,
         last5: legs.slice(-5)
       };
@@ -843,26 +942,28 @@
       document.getElementById("v-invested").textContent = `$${d.invested.toFixed(2)}`;
       document.getElementById("v-invested-sub").textContent = `$${(d.invested / 3).toFixed(2)} each lifetime`;
 
-      const settledCount = d.wins + d.losses;
-      const winRate = settledCount > 0 ? ((d.wins / settledCount) * 100).toFixed(1) : "0.0";
-      document.getElementById("v-record").textContent = `${d.wins}-${d.losses}`;
+      const decidedCount = d.wins + d.losses;
+      const winRate = decidedCount > 0 ? ((d.wins / decidedCount) * 100).toFixed(1) : "0.0";
+      document.getElementById("v-record").textContent = formatWLP(d.wins, d.losses, d.pushes);
       document.getElementById("v-record-sub").textContent = `${winRate}% Win Rate (${d.avgOdds} avg odds)`;
 
-      const pendingText = d.pending > 0 ? ` • ${d.pending} Pending` : "";
+      const gradedCount = decidedCount + d.pushes;
+      const pendingText = d.pending > 0 ? ` ${BULLET} ${d.pending} Pending` : "";
+      const netStr = d.totalTableNet >= 0 ? `+$${d.totalTableNet.toFixed(2)}` : `-$${Math.abs(d.totalTableNet).toFixed(2)}`;
       document.getElementById("tableTitle").innerHTML =
-        `&#128220; Master Ticket History (${settledCount} Slips Graded${pendingText})`;
+        `&#128220; Master Ticket History (${gradedCount} Slips Graded${pendingText} ${BULLET} Table P/L: ${netStr})`;
 
       // Dynamic Leaderboard Sorting
       const ranked = ["KP", "Brian", "Paul"].map(name => {
         const m = d.members[name];
-        const total = m.w + m.l;
-        const pct = total > 0 ? (m.w / total) * 100 : 0;
-        const cfbTot = m.cfbW + m.cfbL;
-        const cfbPct = cfbTot > 0 ? ((m.cfbW / cfbTot) * 100).toFixed(1) : "0.0";
-        const nflTot = m.nflW + m.nflL;
-        const nflPct = nflTot > 0 ? ((m.nflW / nflTot) * 100).toFixed(1) : "0.0";
+        const decided = m.w + m.l;
+        const pct = decided > 0 ? (m.w / decided) * 100 : 0;
+        const cfbDecided = m.cfbW + m.cfbL;
+        const cfbPct = cfbDecided > 0 ? ((m.cfbW / cfbDecided) * 100).toFixed(1) : "0.0";
+        const nflDecided = m.nflW + m.nflL;
+        const nflPct = nflDecided > 0 ? ((m.nflW / nflDecided) * 100).toFixed(1) : "0.0";
         const form = computeStreakAndL10(m.legs);
-        return { name, data: m, total, pct, cfbPct, nflPct, form };
+        return { name, data: m, decided, pct, cfbPct, nflPct, form };
       }).sort((a, b) => b.pct - a.pct || b.data.w - a.data.w);
 
       const rankMeta = [
@@ -873,14 +974,15 @@
 
       document.getElementById("leaderGrid").innerHTML = ranked.map((m, idx) => {
         const meta = rankMeta[idx];
-        const dotsHtml = m.form.last5.map(ch =>
-          `<span class="dot ${ch === "W" ? "dot-w" : "dot-l"}">${ch}</span>`
-        ).join("");
+        const dotsHtml = m.form.last5.map(ch => {
+          const cls = ch === "W" ? "dot-w" : (ch === "L" ? "dot-l" : "dot-p");
+          return `<span class="dot ${cls}">${ch}</span>`;
+        }).join("");
         return `
           <div class="leader-card ${meta.cardClass}">
             <span class="leader-badge ${meta.badgeClass}">${meta.badgeText}</span>
             <div class="leader-name">${m.name}</div>
-            <div class="leader-stats">${m.data.w}-${m.data.l} (${m.pct.toFixed(1)}%)</div>
+            <div class="leader-stats">${formatWLP(m.data.w, m.data.l, m.data.p)} (${m.pct.toFixed(1)}%)</div>
             <div class="leader-form-row">
               <span>L10: <strong>${m.form.l10Text}</strong></span>
               <span class="streak-pill ${m.form.streakType === "w" ? "streak-w" : "streak-l"}">Streak: ${m.form.streakText}</span>
@@ -888,15 +990,15 @@
             </div>
             <div class="progress-bar"><div class="progress-fill" style="width: ${m.pct.toFixed(1)}%; background:${meta.barColor};"></div></div>
             <div class="leader-substats">
-              <span>CFB: <strong>${m.data.cfbW}-${m.data.cfbL} (${m.cfbPct}%)</strong></span>
-              <span>NFL: <strong>${m.data.nflW}-${m.data.nflL} (${m.nflPct}%)</strong></span>
+              <span>CFB: <strong>${formatWLP(m.data.cfbW, m.data.cfbL, m.data.cfbP)} (${m.cfbPct}%)</strong></span>
+              <span>NFL: <strong>${formatWLP(m.data.nflW, m.data.nflL, m.data.nflP)} (${m.nflPct}%)</strong></span>
               <span>Equity: <strong class="positive">$${d.share.toFixed(2)}</strong></span>
             </div>
           </div>
         `;
       }).join("");
 
-      const twoOfThreePct = settledCount > 0 ? ((d.slipBreakdown[2] / settledCount) * 100).toFixed(0) : "0";
+      const twoOfThreePct = decidedCount > 0 ? ((d.slipBreakdown[2] / decidedCount) * 100).toFixed(0) : "0";
       document.getElementById("breakdownSub").textContent = `${twoOfThreePct}% of slips missed by 1 leg`;
 
       activeTickets = d.tickets;
@@ -907,18 +1009,16 @@
     function renderTable(tickets) {
       const tb = document.getElementById("synTableBody");
       tb.innerHTML = tickets.map(t => {
-        const kpColor = t.kp.includes("[W]") ? "tag-w" : (t.kp.includes("[L]") ? "tag-l" : "");
-        const pColor = t.p.includes("[W]") ? "tag-w" : (t.p.includes("[L]") ? "tag-l" : "");
-        const bColor = t.b.includes("[W]") ? "tag-w" : (t.b.includes("[L]") ? "tag-l" : "");
+        const pickCls = (s) => isLegWin(s) ? "tag-w" : (isLegLoss(s) ? "tag-l" : (isLegPush(s) ? "tag-p" : ""));
         const netClass = t.net.startsWith("-") ? "negative" : (t.net.startsWith("+") ? "positive" : "");
         return `
           <tr>
             <td><strong>${t.id}</strong></td>
             <td>${t.date}</td>
             <td><span class="pill" style="background:rgba(255,255,255,0.08);">${t.sport}</span></td>
-            <td class="${kpColor}">${t.kp}</td>
-            <td class="${pColor}">${t.p}</td>
-            <td class="${bColor}">${t.b}</td>
+            <td class="${pickCls(t.kp)}">${t.kp}</td>
+            <td class="${pickCls(t.b)}">${t.b}</td>
+            <td class="${pickCls(t.p)}">${t.p}</td>
             <td>${t.odds}</td>
             <td>${t.stake}</td>
             <td><span class="pill pill-${t.res.toLowerCase()}">${t.res}</span></td>
@@ -1022,16 +1122,16 @@
       const l10Pcts = rankedMembers.map(m => Number(m.form.l10Pct.toFixed(1)));
       const l10Colors = rankedMembers.map((m, i) => {
         const diff = l10Pcts[i] - seasonPcts[i];
-        if (diff >= 0) return "#10b981";      // Hotter than season
-        if (diff >= -10) return "#f59e0b";   // Slightly cooler
-        return "#ef4444";                    // Cold slump
+        if (diff >= 0) return "#10b981";
+        if (diff >= -10) return "#f59e0b";
+        return "#ef4444";
       });
 
       chartInstances.form = new Chart(document.getElementById("chartForm"), {
         type: "bar",
         data: {
-          labels: rankedMembers.map(m => {
-            const diff = l10Pcts[rankedMembers.indexOf(m)] - m.pct;
+          labels: rankedMembers.map((m, idx) => {
+            const diff = l10Pcts[idx] - m.pct;
             const sign = diff >= 0 ? "+" : "";
             return `${m.name} (${sign}${diff.toFixed(0)}%)`;
           }),
@@ -1053,9 +1153,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: { position: "bottom", labels: { boxWidth: 12 } }
-          },
+          plugins: { legend: { position: "bottom", labels: { boxWidth: 12 } } },
           scales: {
             x: { grid: { display: false }, ticks: { color: "#f8fafc", font: { weight: "bold", size: 12 } } },
             y: { min: 0, max: 100, ticks: { callback: v => v + "%" } }
@@ -1098,13 +1196,13 @@
 
       // 4. Slip Outcome Breakdown (3/3, 2/3, 1/3, 0/3)
       const sb = d.slipBreakdown;
-      const totSettled = sb[3] + sb[2] + sb[1] + sb[0];
-      const fmtPct = (n) => totSettled > 0 ? ((n / totSettled) * 100).toFixed(0) + "%" : "0%";
+      const totDecided = sb[3] + sb[2] + sb[1] + sb[0];
+      const fmtPct = (n) => totDecided > 0 ? ((n / totDecided) * 100).toFixed(0) + "%" : "0%";
       chartInstances.breakdown = new Chart(document.getElementById("chartBreakdown"), {
         type: "bar",
         data: {
           labels: [
-            `3/3 Cash (${fmtPct(sb[3])})`,
+            `Cash (${fmtPct(sb[3])})`,
             `2/3 Short (${fmtPct(sb[2])})`,
             `1/3 Miss (${fmtPct(sb[1])})`,
             `0/3 Wipe (${fmtPct(sb[0])})`
